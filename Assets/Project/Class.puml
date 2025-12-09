@@ -1,0 +1,493 @@
+@startuml ClassDiagram
+left to right direction
+package "Gameに関するクラスたち"{
+    package "Project.Note" {
+        package "Project.Note.Interface" {
+            interface INoteBase {
+                + int scoreDownAmount { get; }
+                + float timeOnMusic { get; }
+                + float timeToJudge { get; }
+                + void DecreaseScore(int score)
+                + void CompleteNote()
+            }
+            
+            interface INoteInteractive {
+                + int scoreUpAmount { get; }
+                + float gapTimeJust { get; }
+                + float gapTimeGood { get; }
+                + float gapTimeMiss { get; }
+                + void JudgeNote()
+                + void IncreaseScore(int score)
+            }
+        }
+        
+        package "Project.Note.Bullet" {
+            package "Project.Note.Bullet.Abstract" {
+                abstract class BaseBulletRoot <<MonoBehaviour>> {
+                    - int _scoreDownAmount
+                    - float _timeOnMusic
+                    - float _timeToJudge
+                    + int scoreDownAmount { get; }
+                    + float timeOnMusic { get; }
+                    + float timeToJudge { get; }
+                    + void DecreaseScore(int score)
+                    + void CompleteNote()
+                }
+                note bottom : 弾系ノートの共通ベース\nINoteBaseを実装
+
+                abstract class BaseBulletMove <<MonoBehaviour>> {
+                    - float _speed
+                    - Vector3 _direction
+                    - Vector3 _targetPos
+                    - INoteBase _bulletRoot
+                    - bool ComputeInitialPositionFromParent(float distanceRatio)
+                    - void SetDirectionToParent()
+                    - void SetDirection(Vector3 dir, Vector3 target)
+                    - bool StepMoveTowardsTarget(float deltaTime)
+                }
+                note bottom : ノート弾の共通移動ロジック
+
+                abstract class BaseBulletCollision <<MonoBehaviour>> {
+                    - INoteBase _bulletRoot
+                    - void Start()
+                    - void OnPlayerEnter(PlayerCollisionManager player)
+                }
+                note bottom : ノート弾用の当たり判定共通基底
+            }
+
+            class NormalBulletRoot <<MonoBehaviour>> {
+            }
+            note bottom : NormalBullet全体を管理
+            
+            class InteractiveBulletRoot <<MonoBehaviour>> {
+                + int scoreDownAmount { get; }
+            }
+            note bottom : InteractiveBullet全体を管理\nscoreDownAmountをoverride
+            
+            class NormalBulletMove <<MonoBehaviour>> {
+                - float _distanceRatio
+                - Camera _mainCamera
+                - bool _isInitialized
+                - bool _hasPassedParent
+                - Vector3 _previousPosition
+                - void InitializeBullet()
+                - void MoveBulletToParent()
+                - void CheckIfOutOfBounds()
+            }
+            note bottom : マーカーに向かって移動し、\n画面外に出たら消える
+            
+            class InteractiveBulletMove <<MonoBehaviour>> {
+                - float _distanceRatio
+                - void InitializeBullet()
+                - void MoveBulletToParent()
+            }
+            note bottom : マーカーに向かって移動し、\n親に到達したら消える
+            
+            class NormalBulletCollision <<MonoBehaviour>> {
+                - void OnPlayerEnter(PlayerCollisionManager player)
+            }
+            note bottom : プレイヤーとの衝突時に\nスコアを減らす
+            
+            class InteractiveBulletCollision <<MonoBehaviour>> {
+                - void OnPlayerEnter(PlayerCollisionManager player)
+            }
+            note bottom : プレイヤーとの衝突時に\nスコアを減らす
+        }
+        
+        class NotesManager <<MonoBehaviour>> {
+            スクリプトは作らない。
+            エンプティオブジェクトとして作り、その子オブジェクトに各ノーツのプレハブを配置する。    
+        }
+        
+        class ChargeNote {
+        }
+        
+        class ChainNoteManager <<MonoBehaviour>> {
+            - List<ChainNoteObj> children
+            - ReactiveProperty<bool> sucessOnChildren
+            note right : 全てのchildrenのisSuccessがtrueの場合に\nsucessOnChildrenがtrueになる
+        }
+        
+        class ChainNoteLineDrawer <<MonoBehaviour>> {
+            - ChainNoteManager chainNoteManager
+            - LineRenderer lineRenderer
+            + void DrawLine(Vector3 start, Vector3 end)
+        }
+        
+        class ChainNoteScoreIncreaser <<MonoBehaviour>> {
+            - ChainNoteManager chainNoteManager
+            - int scoreUpAmount
+            + void IncreaseScore()
+        }
+        
+        class ChainNoteObj <<MonoBehaviour>> {
+            - ReactiveProperty<bool> isSuccess
+        }
+        class ImpactNoteObj <<MonoBehaviour>> {
+        }
+
+        class ImpactNoteTargetObj <<MonoBehaviour>> {
+        }
+        
+        class ImpactNoteBulletObj <<MonoBehaviour>> {
+            - ImpactNoteTargetObj impactNoteTargetObj
+        }
+        
+        class ImpactNoteTimeDrawer <<MonoBehaviour>> {
+            - ImpactNoteTargetObj impactNoteTargetObj
+            + void DrawCircle(float deltaTime, float timeToJudge)
+        }
+    }
+
+    package "Project.Player" {
+        class PlayerInteract <<MonoBehaviour>> {
+            - void Start()
+            - noteInteractives.Subscribe()
+        }
+        note top : ImpactNoteなどの当たり判定の上でアクションをすることで\nスコアが増えるものなどの処理をする
+        class PlayerAttacked <<MonoBehaviour>> {
+            - void Start()
+            - noteBases.Subscribe()
+        }
+        note top : NormalNoteなどの当たっただけで\nスコアが減るものなどの処理をする
+        
+        class PlayerMove <<MonoBehaviour>> {
+            - IInputEventProvider inputEventProvider
+            + void Move()
+        }
+        
+        class PlayerShoot <<MonoBehaviour>> {
+            - IInputEventProvider inputEventProvider
+            + void Shoot()
+        }
+        
+        class PlayerCollisionManager <<MonoBehaviour>> {
+            - ReactiveCollection<INoteBase> noteBases
+            - ReactiveCollection<INoteInteractive> noteInteractives
+            - void Start()
+            - void OnCollisionEnter2DAsObservable()
+            - void OnCollisionExit2DAsObservable()
+        }
+        note top : 当たり判定のあったノーツを\nnoteBasesとnoteInteractivesに\nそれぞれ追加する
+    }
+
+    package "Project.Input" {
+        interface IInputEventProvider {
+            + ReactiveProperty<Vector2> DeltaMove
+            + ReactiveProperty<bool> IsInteracting
+            + ReactiveProperty<bool> IsShooting
+        }
+        
+        class MouseInputEventProvider <<MonoBehaviour>> {
+        }
+        
+        class GamepadInputEventProvider <<MonoBehaviour>> {
+        }
+    }
+
+    package "Project.Score" {
+        class ScoreManager <<MonoBehaviour>> {
+            + static ScoreManager Instance
+            + ScoreData scoreData { get; private set; }
+            + void ExportScoreData()
+        }
+        note top : Singletonにする
+
+        class ScoreData <<ScriptableObject>> {
+            - ReactiveProperty<int> _score
+            - ReactiveProperty<int> _combo
+            - ReactiveProperty<int> _miss
+            - ReactiveProperty<int> _good
+            - ReactiveProperty<int> _just
+            + ReadOnlyReactiveProperty<int> score
+            + ReadOnlyReactiveProperty<int> combo
+            + ReadOnlyReactiveProperty<int> miss
+            + ReadOnlyReactiveProperty<int> good
+            + ReadOnlyReactiveProperty<int> just
+
+            + void IncreaseScore(int score)
+            + void DecreaseScore(int score)
+            + void IncreaseCombo()
+            + void ResetCombo()
+            + void IncreaseMiss()
+            + void IncreaseGood()
+            + void IncreaseJust()
+        }
+
+        package "Project.Score.UI" {
+            class ScoreUI <<MonoBehaviour>> {
+                - [SerializeField] TextMeshProUGUI scoreText
+                + void UpdateScoreUI()
+                - void Start()
+                - ScoreManager.Instance.score.Subscribe()
+                - ScoreManager.Instance.combo.Subscribe()
+            }
+        }
+    }
+
+    package "Project.Sound" {
+        package "Project.Sound.Music" {
+            class MusicManager <<MonoBehaviour>> {
+                + static MusicManager Instance
+                - [SerializeField] AudioSource _audioSource
+                - MusicData _musicData
+                + AudioSource audioSource { get; }
+                + MusicData musicData { get; }
+                + void SetMusicData(MusicData musicData)
+                + void SetMusic(AudioClip music)
+                + void PlayMusic(AudioClip music)
+            }
+            note top : 音ゲーの音楽の管理
+            class MusicPlayer <<MonoBehaviour>> {
+
+            }
+            class MusicData <<ScriptableObject>> {
+                - [SerializeField] string _musicName
+                - [SerializeField] int _musicBPM
+                - [SerializeField] string _musicAuthor
+                - [SerializeField] GameObject _musicNotesManager
+                - [SerializeField] AudioClip _musicAudioClip
+                + string musicName
+                + int musicBPM
+                + string musicAuthor
+                + GameObject musicNotesManager
+                + AudioClip musicAudioClip
+            }
+            package "Project.Sound.Music.UI" {
+                class MusicUI <<MonoBehaviour>> {
+                    - [SerializeField] TextMeshProUGUI musicNameText
+                    - [SerializeField] TextMeshProUGUI musicBPMText
+                    - [SerializeField] TextMeshProUGUI musicAuthorText
+                    - [SerializeField] Slider musicSlider
+                }
+            }
+        }
+        package "Project.Sound.SE" {
+            class SEManager <<MonoBehaviour>> {
+                + static SEManager Instance
+                - List<SEPlayer> sePlayers
+                + SEPlayer GetSEPlayer(AudioClip se)
+            }
+            note bottom : Singletonにする
+            class SEPlayer <<MonoBehaviour>> {
+                - AudioSource audioSource
+                - [SerializeField] AudioClip audioClip
+            }
+            note bottom : SEPlayerひとつにつき一種類のAudioClipを設定。\nSEManagerから流したいAudioClipを指定することでSEPlayerを取得し音を再生する。\n複数回音を鳴らすにはPlayOneShotメソッドを使用。
+        }
+        package "Project.Sound.BGM" {
+            class BGMManager <<MonoBehaviour>> {
+                + static BGMManager Instance
+                - List<BGMPlayer> bgmPlayers
+                - AudioClip currentClip
+                + BGMPlayer GetBGMPlayer(AudioClip bgm)
+                + void ChangeBGM(AudioClip bgm)
+                + void PlayBGM()
+                + void StopBGM()
+            }
+            note top : AudioSourceは基本的に1つだけ使用。\nクロスフェードする時に.appendで追加
+            class BGMPlayer <<MonoBehaviour>> {
+                - AudioSource _audioSource
+                - [SerializeField] AudioClip _audioClip
+                + void FadeOutBGM()
+                + void FadeInBGM()
+            }
+        }
+        note right : メニュー画面などの音楽
+
+        package "Project.Sound.Interface" {
+            class ISoundPlayable{
+                - AudioSource _audioSource
+                + AudioClip _audioClip
+                + AudioClip audioClip
+                + void PlaySound()
+                + void StopSound()
+            }
+        }
+    }
+
+    package "Project.Game" {
+        class GameManager <<MonoBehaviour>> {
+            + static GameManager Instance
+            - void Start()
+        }
+        note top : 音ゲーの進行を管理する
+
+        class GamePause <<MonoBehaviour>> {
+            + static GamePause Instance
+            - void Start()
+        }
+        note top : ゲームのポーズを管理する
+    }
+}
+
+
+package "Project.Scene" {
+    class SceneManager <<MonoBehaviour>> {
+        + static SceneManager Instance
+        + void LoadScene(string sceneName)
+    }
+    class SceneDataTransfer <<MonoBehaviour>> {
+        - [SerializeField] MusicData _selectedMusicData
+        - [SerializeField] ScoreData _playedScoreData
+        + MusicData selectedMusicData
+        + ScoreData playedScoreData
+        + void SetMusicData(MusicData _musicData)
+        + void SetScoreData(ScoreData _scoreData)
+    }
+}
+
+
+package "Project.Editor" {
+    class Midi2NotesGenerator <<EditorWindow>> {
+        - [SerializeField] MidiFileAsset midiFileAsset
+        + static void ShowWindow()
+        + void OnGUI()
+        - GameObject GenerateNotesManager(MidiFileAsset midiFileAsset)
+        - List<GameObject> GetNotePrefabs(MidiFileAsset midiFileAsset)
+        - GameObject GetNotePrefab(MidiNote midiNote)
+    }
+    note top : MidiFileAssetを選択してGenerateNotesManagerボタンを押すと\nNotesManagerを作成し、その子オブジェクトに各ノーツのプレハブを配置する。\nEditorスクリプトなのでコンパイル時には含まれない。
+}
+package "Project.Midi" {
+    class MidiFileDeserializer{
+        + MidiFileDeserializer(byte[] data)
+        + MidiFileAsset Load(float bpm)
+    }
+    class MidiFileAsset <<ScriptableObject>> {
+        - string _trackName
+        - List<MidiNote> _tracks
+        + string trackName { get; }
+        + List<MidiNote> tracks { get; }
+        + void SetTrackName(string input)
+        + void AddTrack(MidiNote input)
+    }
+    class MidiNote {
+        - int _pitch
+        - float _time
+        + int pitch { get; }
+        + float time { get; }
+        + MidiNote(pitch: int, time: int, bpm: float, bpqn: int)
+    }
+}
+
+package "Project.Title"{
+    class TitleButton <<GameObject>>{
+        押されたらSelectionシーンに遷移する。
+    }
+}
+
+package "Project.Select" {
+    class SelectMusicButton <<GameObject>>{
+        押されたらSelectionシーンに遷移する。
+    }
+    package "Project.Select.UI" {
+        class SelectMusicButtonUI <<MonoBehaviour>>{
+            - [SerializeField] TextMeshProUGUI musicName
+            - [SerializeField] MusicData _musicData
+        }
+    }
+    
+    ' class SelectMusicDataListAsset <<ScriptableObject>> {
+    '     - [SerializeField] List<MusicData> MusicDataList _musicDataList
+    '     + List<MusicData> MusicDataList musicDataList { get; }
+    ' }
+}
+
+package "Project.Result" {
+    class ResultCreditButton <<GameObject>> {
+        押されたら遊んでくれてありがとうクレジットを出す
+    }
+    class ResultFinishButton <<GameObject>> {
+        押されたらタイトルに戻る
+    }
+    package "Project.Result.UI" {
+        class ResultMusicTitleUI <<MonoBehaviour>> {
+            - TextMeshProUGUI _musicName -> GetComponent<TextMeshProUGUI>()
+        }
+        class ResultMusicUI <<MonoBehaviour>> {
+            - TextMeshProUGUI _musicName -> GetComponent<TextMeshProUGUI>()
+        }
+    }
+}
+
+
+' Relationships
+INoteInteractive --|> INoteBase : realize
+ChargeNote --|> INoteInteractive
+ChainNoteObj --|> INoteInteractive
+ImpactNoteObj --|> INoteInteractive
+
+' Bullet relationships
+BaseBulletRoot --|> INoteBase : realize
+NormalBulletRoot --|> BaseBulletRoot : extends
+InteractiveBulletRoot --|> BaseBulletRoot : extends
+
+BaseBulletMove <|-- NormalBulletMove : extends
+BaseBulletMove <|-- InteractiveBulletMove : extends
+
+NormalBulletCollision --|> BaseBulletCollision : extends
+InteractiveBulletCollision --|> BaseBulletCollision : extends
+
+ChainNoteManager --> ChainNoteObj : separated
+ChainNoteLineDrawer --> ChainNoteManager : same_instance
+ChainNoteScoreIncreaser --> ChainNoteManager : same_instance
+ImpactNoteTargetObj --> ImpactNoteObj : child
+ImpactNoteBulletObj --> ImpactNoteObj : child
+ImpactNoteTimeDrawer --> ImpactNoteObj : child
+
+
+IInputEventProvider <-- PlayerMove : uses
+IInputEventProvider <-- PlayerShoot : uses
+IInputEventProvider <-- PlayerInteract : uses
+MouseInputEventProvider --|> IInputEventProvider : realize
+GamepadInputEventProvider --|> IInputEventProvider : realize
+
+PlayerCollisionManager <-- INoteBase : uses
+PlayerCollisionManager <-- INoteInteractive : uses
+PlayerAttacked <-- PlayerCollisionManager : uses
+PlayerAttacked <-.- INoteBase : attacked
+PlayerInteract <-- PlayerCollisionManager : uses
+PlayerInteract <-.- INoteInteractive : interact
+
+INoteInteractive --> ScoreManager : uses
+INoteBase --> ScoreManager : uses
+ScoreManager --> ScoreData : uses
+ScoreManager --> SceneDataTransfer : uses
+SelectMusicButton --> SceneDataTransfer : uses
+SceneManager *-- SceneDataTransfer : child
+
+
+ScoreManager --> ScoreUI : uses
+
+SEPlayer <-- SEManager : children
+BGMPlayer <-- BGMManager : children
+ISoundPlayable <|-- SEPlayer : realize
+ISoundPlayable <|-- BGMPlayer : realize
+ISoundPlayable <|-- MusicPlayer : realize
+MusicManager --> MusicPlayer : children
+MusicManager --> MusicData : uses
+MusicUI --> MusicManager : uses
+NotesManager <-.- MusicData : contain
+
+INoteInteractive --> SEManager : uses
+INoteBase --> SEManager : uses
+
+GameManager --> MusicManager : activate(Play)
+GameManager --> NotesManager : activate
+GameManager --> ScoreManager : uses
+GameManager --> SceneManager
+GameManager -.-> MusicData : uses
+
+SceneManager --> SEManager : uses
+SceneManager --> BGMManager : uses
+
+MidiFileAsset --> MidiNote : contains
+MidiFileDeserializer --> MidiFileAsset : creates
+Midi2NotesGenerator --> MidiFileAsset : uses
+Midi2NotesGenerator -.-> NotesManager : creates (Midiに関するデータは作った後のノーツオブジェクトとは完全に切り離される)
+
+TitleButton --> SceneManager
+SelectMusicButton --> SceneManager
+
+@enduml

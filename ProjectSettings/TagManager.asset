@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!78 &1
+TagManager:
+  serializedVersion: 3
+  tags:
+  - playerBullet
+  - Enemy
+  - Explosion
+  - Bullet
+  - Obstacle
+  - ChargeTip
+  - Note
+  - ActionPoint
+  - ChargeNote
+  - NormalBullet
+  - ImpactNote
+  - ImpactMarker
+  - OverlayCamera
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  - 
+  - Water
+  - UI
+  - Player
+  - Bullet
+  - Rock
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  m_SortingLayers:
+  - name: Default
+    uniqueID: 0
+    locked: 0
+  - name: UI
+    uniqueID: 3931183657
+    locked: 0
+  m_RenderingLayers:
+  - Default
